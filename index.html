@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF ➔ IMAGE · dark converter</title>
+  <!-- PDF.js from CDN (Mozilla's library) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <style>
+    /* ---- DARK MODE GLOBAL ---- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    }
+
+    body {
+      background: #0a0c10;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .app-card {
+      max-width: 780px;
+      width: 100%;
+      background: #13161c;
+      border-radius: 2.5rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.03);
+      padding: 2rem 2rem 2.5rem;
+      transition: 0.2s;
+      border: 1px solid #2a2f3a;
+    }
+
+    h1 {
+      color: #f0f3fa;
+      font-weight: 600;
+      font-size: 1.9rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+    }
+
+    h1 span {
+      background: #1e222b;
+      font-size: 1rem;
+      font-weight: 500;
+      padding: 0.2rem 0.9rem;
+      border-radius: 40px;
+      color: #9aa4b8;
+      letter-spacing: 0.3px;
+      border: 1px solid #2f3542;
+    }
+
+    .subhead {
+      color: #8f9bb3;
+      margin-bottom: 2rem;
+      font-size: 1rem;
+      border-left: 3px solid #3e4a5e;
+      padding-left: 1rem;
+      font-weight: 400;
+    }
+
+    /* ---- upload zone ---- */
+    .upload-area {
+      background: #0d0f14;
+      border: 1.5px dashed #2c3240;
+      border-radius: 2rem;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s ease;
+      margin-bottom: 2rem;
+    }
+
+    .upload-area:hover {
+      border-color: #4e5b74;
+      background: #11141c;
+    }
+
+    .upload-area.drag-over {
+      background: #1a1f2b;
+      border-color: #6d8cff;
+    }
+
+    .upload-icon {
+      font-size: 2.8rem;
+      line-height: 1;
+      margin-bottom: 0.8rem;
+      filter: drop-shadow(0 0 6px #2d3f6e);
+    }
+
+    .upload-text {
+      color: #ccd6f0;
+      font-weight: 500;
+      font-size: 1.1rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .upload-hint {
+      color: #5f6c84;
+      font-size: 0.9rem;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* ---- info / file badge ---- */
+    .file-badge {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1a1e28;
+      border-radius: 2rem;
+      padding: 0.7rem 1.3rem;
+      margin-bottom: 1.5rem;
+      border: 1px solid #2d3342;
+      color: #d0d9ec;
+      font-size: 0.95rem;
+    }
+
+    .file-badge .name {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 500;
+      word-break: break-word;
+      padding-right: 1rem;
+    }
+
+    .file-badge .size {
+      color: #7e8aa3;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    /* ---- quality slider ---- */
+    .quality-section {
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      background: #10131a;
+      padding: 1.1rem 1.5rem;
+      border-radius: 3rem;
+      margin-bottom: 1.8rem;
+      border: 1px solid #262c38;
+    }
+
+    .quality-label {
+      color: #a5b1cc;
+      font-weight: 500;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+
+    .quality-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      background: transparent;
+    }
+
+    .quality-slider::-webkit-slider-runnable-track {
+      height: 7px;
+      background: #1f2532;
+      border-radius: 10px;
+      border: 1px solid #2d3548;
+    }
+
+    .quality-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      background: #7a9cf0;
+      margin-top: -7px;
+      box-shadow: 0 0 10px #4c6ef5;
+      cursor: pointer;
+      border: 1px solid #c0d0ff;
+      transition: 0.1s;
+    }
+
+    .quality-slider::-webkit-slider-thumb:hover {
+      background: #9bb3ff;
+      transform: scale(1.08);
+    }
+
+    .quality-value {
+      color: #d6e0ff;
+      font-weight: 600;
+      min-width: 3.5rem;
+      text-align: right;
+      font-size: 1rem;
+      background: #1e232f;
+      padding: 0.25rem 0.8rem;
+      border-radius: 30px;
+      border: 1px solid #323b4d;
+    }
+
+    /* ---- action button ---- */
+    .convert-btn {
+      width: 100%;
+      background: #3b4d6b;
+      border: none;
+      padding: 1rem;
+      border-radius: 3rem;
+      font-weight: 600;
+      font-size: 1.2rem;
+      color: #edf2ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.8rem;
+      cursor: pointer;
+      transition: 0.15s;
+      border: 1px solid #5b6f8f;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      letter-spacing: 0.3px;
+    }
+
+    .convert-btn:hover:not(:disabled) {
+      background: #4c6390;
+      border-color: #7d9bd6;
+      box-shadow: 0 6px 18px #00000080;
+    }
+
+    .convert-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      filter: grayscale(0.3);
+      border-color: #3e475a;
+      background: #252c3a;
+    }
+
+    /* ---- result / preview area ---- */
+    .result-area {
+      margin-top: 2rem;
+      border-radius: 2rem;
+      background: #0b0d12;
+      padding: 1.2rem;
+      border: 1px solid #262d3b;
+      display: none;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .result-area.visible {
+      display: flex;
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #b7c3da;
+      font-size: 0.95rem;
+      font-weight: 500;
+      padding: 0 0.2rem;
+    }
+
+    .preview-header .dims {
+      color: #6d7b96;
+      font-size: 0.85rem;
+      background: #1e232e;
+      padding: 0.2rem 0.8rem;
+      border-radius: 30px;
+    }
+
+    .canvas-container {
+      display: flex;
+      justify-content: center;
+      background: #10141c;
+      border-radius: 1.2rem;
+      padding: 0.8rem;
+      border: 1px solid #2d3342;
+      min-height: 140px;
+      overflow: auto;
+    }
+
+    #previewCanvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 0.8rem;
+      box-shadow: 0 8px 20px #00000080;
+      display: block;
+      background: #222;
+    }
+
+    .download-btn {
+      background: #1e2b42;
+      border: 1px solid #3f5272;
+      color: #d3e0ff;
+      font-weight: 500;
+      font-size: 1rem;
+      padding: 0.85rem 1.6rem;
+      border-radius: 3rem;
+      cursor: pointer;
+      transition: 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: fit-content;
+      margin: 0 auto;
+    }
+
+    .download-btn:hover {
+      background: #263a57;
+      border-color: #6580b0;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 1.2rem;
+      height: 1.2rem;
+      border: 2px solid #ffffff40;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---- errors / messages ---- */
+    .status-msg {
+      color: #ff9e9e;
+      background: #2a1a1e;
+      border-radius: 2rem;
+      padding: 0.8rem 1.3rem;
+      font-size: 0.95rem;
+      border-left: 4px solid #c44b4b;
+      margin-top: 1rem;
+    }
+
+    .status-msg.success {
+      color: #a3e0b0;
+      background: #14241c;
+      border-left-color: #4fa86b;
+    }
+
+    /* mobile */
+    @media (max-width: 520px) {
+      .app-card {
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: 1.5rem;
+      }
+      .quality-section {
+        flex-wrap: wrap;
+        gap: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-card">
+    <h1>
+      📄 ➔ 🖼️
+      <span>PDF → IMG</span>
+    </h1>
+    <div class="subhead">
+      Convert single‑page PDF to high‑quality image · all local, no uploads
+    </div>
+
+    <!-- drag & drop / click upload -->
+    <div class="upload-area" id="dropArea">
+      <div class="upload-icon">📎</div>
+      <div class="upload-text">Drop a PDF here or click to browse</div>
+      <div class="upload-hint">only 1‑page PDF supported</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf">
+    </div>
+
+    <!-- file info (hidden by default) -->
+    <div id="fileBadge" class="file-badge hidden">
+      <div class="name">
+        <span>📄</span>
+        <span id="fileName">document.pdf</span>
+      </div>
+      <div class="size" id="fileSize">0 KB</div>
+    </div>
+
+    <!-- quality control -->
+    <div class="quality-section">
+      <span class="quality-label">⚡ render scale</span>
+      <input type="range" id="scaleSlider" class="quality-slider" min="1.0" max="4.0" value="2.0" step="0.1">
+      <span class="quality-value" id="scaleValue">2.0x</span>
+    </div>
+
+    <!-- convert button -->
+    <button class="convert-btn" id="convertBtn" disabled>
+      <span>🔄</span> Convert to image
+    </button>
+
+    <!-- status message (error / info) -->
+    <div id="statusMessage" class="status-msg hidden"></div>
+
+    <!-- result preview + download -->
+    <div id="resultArea" class="result-area">
+      <div class="preview-header">
+        <span>🖼️ preview</span>
+        <span class="dims" id="imageDims">—</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="previewCanvas"></canvas>
+      </div>
+      <button class="download-btn" id="downloadBtn">
+        ⬇️ Download PNG
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- DOM refs ----------
+      const dropArea = document.getElementById('dropArea');
+      const fileInput = document.getElementById('fileInput');
+      const fileBadge = document.getElementById('fileBadge');
+      const fileName = document.getElementById('fileName');
+      const fileSize = document.getElementById('fileSize');
+      const scaleSlider = document.getElementById('scaleSlider');
+      const scaleValue = document.getElementById('scaleValue');
+      const convertBtn = document.getElementById('convertBtn');
+      const statusMessage = document.getElementById('statusMessage');
+      const resultArea = document.getElementById('resultArea');
+      const previewCanvas = document.getElementById('previewCanvas');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const imageDims = document.getElementById('imageDims');
+
+      // ---------- state ----------
+      let currentFile = null;          // the selected PDF File object
+      let currentImageBlob = null;     // blob of the last rendered PNG
+      let currentImageWidth = 0;
+      let currentImageHeight = 0;
+      let isConverting = false;
+
+      // ---------- helper: show status message ----------
+      function setStatus(text, isError = true) {
+        statusMessage.textContent = text;
+        statusMessage.classList.remove('hidden', 'success');
+        if (!isError) statusMessage.classList.add('success');
+        else statusMessage.classList.remove('success');
+      }
+
+      function clearStatus() {
+        statusMessage.classList.add('hidden');
+        statusMessage.textContent = '';
+      }
+
+      // ---------- reset UI (hide preview, clear blob etc) ----------
+      function resetPreview() {
+        if (currentImageBlob) {
+          URL.revokeObjectURL(currentImageBlob);
+          currentImageBlob = null;
+        }
+        resultArea.classList.remove('visible');
+        // clear canvas
+        const ctx = previewCanvas.getContext('2d');
+        ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        previewCanvas.width = 0;
+        previewCanvas.height = 0;
+        imageDims.textContent = '—';
+        // disable download button
+        downloadBtn.disabled = true;
+      }
+
+      // ---------- update file selection UI ----------
+      function setSelectedFile(file) {
+        // reset any previous preview
+        resetPreview();
+        clearStatus();
+
+        if (!file) {
+          currentFile = null;
+          fileBadge.classList.add('hidden');
+          convertBtn.disabled = true;
+          return;
+        }
+
+        // check pdf type (basic)
+        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+          setStatus('❌ Please select a PDF file.');
+          currentFile = null;
+          fileBadge.classList.add('hidden');
+          convertBtn.disabled = true;
+          fileInput.value = '';
+          return;
+        }
+
+        // check size (optional, but keep reasonable – 50MB limit)
+        if (file.size > 50 * 1024 * 1024) {
+          setStatus('⚠️ File too large (max 50 MB).');
+          currentFile = null;
+          fileBadge.classList.add('hidden');
+          convertBtn.disabled = true;
+          fileInput.value = '';
+          return;
+        }
+
+        currentFile = file;
+
+        // show badge
+        fileName.textContent = file.name;
+        const sizeKB = file.size / 1024;
+        fileSize.textContent = sizeKB > 1024 
+          ? (sizeKB / 1024).toFixed(1) + ' MB' 
+          : sizeKB.toFixed(0) + ' KB';
+        fileBadge.classList.remove('hidden');
+        convertBtn.disabled = false;
+      }
+
+      // ---------- render PDF page to canvas (and produce blob) ----------
+      async function convertPdfToImage() {
+        if (!currentFile) {
+          setStatus('❌ No PDF file selected.');
+          return;
+        }
+
+        if (isConverting) return;
+        isConverting = true;
+
+        // UI feedback
+        clearStatus();
+        convertBtn.disabled = true;
+        convertBtn.innerHTML = '<span class="spinner"></span> Converting…';
+        // hide old preview while loading?
+        resetPreview();
+
+        try {
+          // 1. read file as ArrayBuffer
+          const arrayBuffer = await currentFile.arrayBuffer();
+
+          // 2. load PDF with PDF.js
+          const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+          const pdf = await loadingTask.promise;
+
+          // 3. check page count – only 1 page allowed
+          if (pdf.numPages > 1) {
+            throw new Error('PDF has multiple pages. Only single‑page PDFs are supported.');
+          }
+          if (pdf.numPages === 0) {
+            throw new Error('PDF has no pages.');
+          }
+
+          // 4. get first page
+          const page = await pdf.getPage(1);
+
+          // 5. get scale from slider
+          const scale = parseFloat(scaleSlider.value);
+
+          // 6. get viewport at requested scale
+          const viewport = page.getViewport({ scale: scale });
+
+          // 7. prepare canvas
+          const canvas = previewCanvas;
+          const ctx = canvas.getContext('2d', { alpha: false }); // solid background
+
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+
+          // white background (PDF usually white, but we set dark canvas bg? For fidelity we fill white before render)
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // 8. render PDF page
+          const renderContext = {
+            canvasContext: ctx,
+            viewport: viewport,
+            background: 'white'     // ensures white background for transparency
+          };
+          await page.render(renderContext).promise;
+
+          // 9. convert canvas to blob (PNG, high quality)
+          const blob = await new Promise((resolve, reject) => {
+            canvas.toBlob(
+              (b) => (b ? resolve(b) : reject(new Error('Canvas toBlob failed'))),
+              'image/png',
+              1.0  // quality (for PNG it's lossless but we set max)
+            );
+          });
+
+          // 10. store results
+          if (currentImageBlob) URL.revokeObjectURL(currentImageBlob);
+          currentImageBlob = URL.createObjectURL(blob);
+          currentImageWidth = canvas.width;
+          currentImageHeight = canvas.height;
+
+          // 11. update UI: show preview area, dimensions, enable download
+          imageDims.textContent = `${canvas.width} × ${canvas.height} px`;
+          resultArea.classList.add('visible');
+          downloadBtn.disabled = false;
+
+          // show success message (optional)
+          setStatus('✅ Conversion successful! Ready to download.', false);
+
+          // clean up pdf resources
+          await pdf.destroy();
+        } catch (err) {
+          console.error(err);
+          let userMsg = err.message || 'Conversion failed.';
+          if (userMsg.includes('multiple pages') || userMsg.includes('multi')) {
+            userMsg = '⚠️ Only single‑page PDFs are supported.';
+          } else if (userMsg.includes('Invalid PDF')) {
+            userMsg = '❌ Invalid or corrupted PDF.';
+          } else if (userMsg.includes('no pages')) {
+            userMsg = '❌ PDF contains no pages.';
+          } else {
+            userMsg = '❌ ' + userMsg;
+          }
+          setStatus(userMsg);
+          resetPreview();
+        } finally {
+          // restore UI
+          convertBtn.disabled = !currentFile;
+          convertBtn.innerHTML = '<span>🔄</span> Convert to image';
+          isConverting = false;
+        }
+      }
+
+      // ---------- download image ----------
+      function downloadImage() {
+        if (!currentImageBlob) {
+          setStatus('❌ No image to download. Convert a PDF first.');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = currentImageBlob;
+        // generate filename: original name without .pdf + .png
+        let baseName = currentFile ? currentFile.name.replace(/\.pdf$/i, '') : 'converted';
+        a.download = baseName + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      // ---------- event listeners ----------
+
+      // click upload area triggers file input
+      dropArea.addEventListener('click', () => fileInput.click());
+
+      // file input change
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        setSelectedFile(file);
+        // clear input so same file can be re-selected
+        fileInput.value = '';
+      });
+
+      // drag & drop
+      dropArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropArea.classList.add('drag-over');
+      });
+      dropArea.addEventListener('dragleave', () => {
+        dropArea.classList.remove('drag-over');
+      });
+      dropArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropArea.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file) {
+          // check if pdf
+          if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+            setSelectedFile(file);
+          } else {
+            setStatus('❌ Only PDF files are supported.');
+          }
+        }
+      });
+
+      // slider live update
+      scaleSlider.addEventListener('input', (e) => {
+        scaleValue.textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+      });
+
+      // convert button
+      convertBtn.addEventListener('click', convertPdfToImage);
+
+      // download button
+      downloadBtn.addEventListener('click', downloadImage);
+
+      // initialize slider text
+      scaleValue.textContent = parseFloat(scaleSlider.value).toFixed(1) + 'x';
+
+      // clean up blob on page unload (optional)
+      window.addEventListener('beforeunload', () => {
+        if (currentImageBlob) URL.revokeObjectURL(currentImageBlob);
+      });
+
+      // set PDF.js worker (CDN)
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    })();
+  </script>
+</body>
+</html>
